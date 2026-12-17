@@ -15,7 +15,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import instaloader
+import requests
+from bs4 import BeautifulSoup
 
 socket.setdefaulttimeout(60)
 
@@ -61,11 +62,25 @@ def file_sha256(filepath: Path) -> str:
     return h.hexdigest()
 
 
-def clean_username(raw_name: str) -> str:
+def clean_channel_name(raw_name: str) -> str:
     s = raw_name.strip()
-    if "instagram.com/" in s:
-        s = s.split("instagram.com/", 1)[1].split("?")[0].strip("/").split("/")[0]
-    return re.sub(r"[^a-zA-Z0-9._]", "", s)
+    s = re.sub(r"^https?://(www\.)?(t\.me|telegram\.me)/(s/)?", "", s, flags=re.IGNORECASE)
+    s = s.split("?")[0].strip("/").split("/")[0]
+    return re.sub(r"[^a-zA-Z0-9_]", "", s)
+
+
+def build_clean_caption(raw_text: str, remove_terms: list, hashtags: str) -> str:
+    text = raw_text or ""
+    for term in remove_terms:
+        if term:
+            text = re.sub(re.escape(term), "", text, flags=re.IGNORECASE)
+    # حذف خطوط خالی اضافه و فاصله‌های پرت
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines()]
+    cleaned = "\n".join(ln for ln in lines if ln).strip()
+    hashtags = (hashtags or "").strip()
+    if cleaned and hashtags:
+        return f"{cleaned}\n\n{hashtags}"
+    return cleaned or hashtags
 
 
 # ======================= ۱. کلاینت مستقیم API مای‌دات =======================
@@ -208,7 +223,7 @@ class MyDotSession:
             mime_type = "video/mp4"
 
         presign_payload = {
-            "file_name": f"reel_{int(time.time())}{ext}",
+            "file_name": f"tg_{int(time.time())}{ext}",
             "mime_type": mime_type,
             "media_type": "video",
             "size": file_size,
@@ -300,79 +315,67 @@ class MyDotSession:
         return "retry", "Max attempts reached"
 
 
-# ======================= ۲. دانلود از اینستاگرام با Instaloader + کوکی =======================
+# ======================= ۲. دانلود مستقیم ویدیو و متن از کانال عمومی تلگرام =======================
 
-def load_cookies_into_instaloader(L: instaloader.Instaloader, cookies_txt: str) -> None:
-    count = 0
-    for line in cookies_txt.splitlines():
-        s = line.strip()
-        if not s:
-            continue
-        if s.startswith("#HttpOnly_"):
-            s = s[len("#HttpOnly_"):]
-        elif s.startswith("#"):
-            continue
-        parts = s.split("\t")
-        if len(parts) >= 7:
-            domain, _, path, _, _, name, value = parts[:7]
-            L.context._session.cookies.set(name, value, domain=domain, path=path)
-            count += 1
-    log_out(f"[IG] تعداد {count} کوکی اینستاگرام بارگذاری شد.")
-
-
-def download_videos_instaloader(username: str, save_dir: Path, max_needed: int, sent_hashes: set, sent_urls: set) -> list:
-    cookies_txt = os.environ.get("IG_COOKIES_TXT", "").strip()
-    L = instaloader.Instaloader(
-        download_pictures=False,
-        download_videos=False,
-        download_video_thumbnails=False,
-        download_geotags=False,
-        download_comments=False,
-        save_metadata=False,
-        quiet=True,
-    )
-    if cookies_txt:
-        load_cookies_into_instaloader(L, cookies_txt)
-    else:
-        log_out("[WARN] IG_COOKIES_TXT تنظیم نشده است.")
-
+def download_videos_from_telegram(channel: str, save_dir: Path, max_needed: int, sent_hashes: set, sent_urls: set) -> list:
+    url = f"https://t.me/s/{channel}"
+    log_out(f"[TG] در حال بررسی کانال @{channel} ({url}) ...")
     results = []
+
     try:
-        log_out(f"[IG] در حال دریافت لیست ویدیوهای پیج @{username} ...")
-        profile = instaloader.Profile.from_username(L.context, username)
-        checked = 0
-        for post in profile.get_posts():
-            if len(results) >= max_needed or checked >= 25:
-                break
-            checked += 1
-            if not post.is_video or not post.video_url:
-                continue
-            sc = post.shortcode
-            if sc in sent_urls:
+        resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
+        resp.raise_for_status()
+    except Exception as e:
+        log_out(f"[ERR] خطا در باز کردن کانال @{channel}: {e}")
+        return results
+
+    soup = BeautifulSoup(resp.text, "html.parser")
+    messages = soup.select("div.tgme_widget_message")
+    if not messages:
+        log_out(f"[WARN] پیامی در پیش‌نمایش وب کانال @{channel} پیدا نشد.")
+        return results
+
+    for msg in reversed(messages):
+        if len(results) >= max_needed:
+            break
+
+        post_id = (msg.get("data-post") or "").strip()
+        if not post_id or post_id in sent_urls:
+            continue
+
+        video_tag = msg.find("video")
+        if not video_tag or not video_tag.get("src"):
+            continue
+
+        text_el = msg.select_one("div.tgme_widget_message_text")
+        raw_caption = text_el.get_text("\n", strip=True) if text_el else ""
+
+        video_url = video_tag["src"].strip()
+        safe_id = post_id.replace("/", "_")
+        fpath = save_dir / f"tg_{safe_id}.mp4"
+
+        try:
+            with requests.get(video_url, headers={"User-Agent": USER_AGENT}, stream=True, timeout=60) as vresp:
+                vresp.raise_for_status()
+                with open(fpath, "wb") as f:
+                    for chunk in vresp.iter_content(chunk_size=32768):
+                        if chunk:
+                            f.write(chunk)
+
+            if fpath.stat().st_size < 10000:
+                fpath.unlink(missing_ok=True)
                 continue
 
-            fpath = save_dir / f"ig_{sc}.mp4"
-            try:
-                with L.context._session.get(post.video_url, stream=True, timeout=60) as resp:
-                    resp.raise_for_status()
-                    with open(fpath, "wb") as f:
-                        for chunk in resp.iter_content(chunk_size=32768):
-                            if chunk:
-                                f.write(chunk)
-                if fpath.stat().st_size < 10000:
-                    fpath.unlink(missing_ok=True)
-                    continue
-                h = file_sha256(fpath)
-                if h in sent_hashes:
-                    fpath.unlink(missing_ok=True)
-                    continue
-                results.append((fpath, h, sc))
-                log_out(f"[DL] ویدیو دانلود شد ({len(results)}/{max_needed}): {sc}")
-            except Exception as dl_err:
-                log_out(f"[WARN] خطا در دانلود ویدیو {sc}: {dl_err}")
+            h = file_sha256(fpath)
+            if h in sent_hashes:
                 fpath.unlink(missing_ok=True)
-    except Exception as e:
-        log_out(f"[ERR] خطا در خواندن پیج @{username}: {e}")
+                continue
+
+            results.append((fpath, h, post_id, raw_caption))
+            log_out(f"[DL] ویدیو دانلود شد ({len(results)}/{max_needed}): {post_id}")
+        except Exception as dl_err:
+            log_out(f"[WARN] خطا در دانلود ویدیو {post_id}: {dl_err}")
+            fpath.unlink(missing_ok=True)
 
     return results
 
@@ -392,16 +395,17 @@ def main() -> None:
         sys.exit(1)
 
     override_page = os.environ.get("OVERRIDE_PAGE", "").strip()
-    raw_pages = [override_page] if override_page else list(cfg.get("instagram_pages", []))
-    pages = [clean_username(p) for p in raw_pages if clean_username(p)]
-    if not pages:
-        log_out("[ERR] هیچ پیج معتبری تعریف نشده است.")
+    raw_channels = [override_page] if override_page else list(cfg.get("telegram_channels", []))
+    channels = [clean_channel_name(c) for c in raw_channels if clean_channel_name(c)]
+    if not channels:
+        log_out("[ERR] هیچ کانال تلگرام معتبری در config.json تعریف نشده است.")
         sys.exit(1)
 
     max_per_run = int(os.environ.get("OVERRIDE_MAX_VIDEOS") or cfg.get("max_videos_per_run", 3))
     min_delay = float(cfg.get("min_post_delay", 40))
     max_delay = float(cfg.get("max_post_delay", 75))
-    caption = cfg.get("fixed_caption", "@comedy\n\n#کمدی #خنده_دار #طنز")
+    remove_terms = cfg.get("remove_terms", ["@Okhtapooous", "@vaybabamumad"])
+    hashtags = cfg.get("hashtags", "#عروس #کمدی")
 
     mydot = MyDotSession(mydot_user, mydot_pass, COOKIE_FILE)
     if not mydot.ensure_login():
@@ -411,22 +415,23 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        for username in pages:
+        for ch in channels:
             if total_published >= max_per_run:
                 break
             needed = max_per_run - total_published
-            page_dir = tmp_dir / username
-            page_dir.mkdir(exist_ok=True)
+            ch_dir = tmp_dir / ch
+            ch_dir.mkdir(exist_ok=True)
 
-            videos = download_videos_instaloader(username, page_dir, needed, sent_hashes, sent_urls)
-            for video_path, vhash, sc in videos:
+            videos = download_videos_from_telegram(ch, ch_dir, needed, sent_hashes, sent_urls)
+            for video_path, vhash, post_id, raw_caption in videos:
                 if total_published >= max_per_run:
                     break
-                status, detail = mydot.upload_and_publish_video(video_path, caption)
+                final_caption = build_clean_caption(raw_caption, remove_terms, hashtags)
+                status, detail = mydot.upload_and_publish_video(video_path, final_caption)
                 if status == "ok":
                     total_published += 1
                     sent_hashes.add(vhash)
-                    sent_urls.add(sc)
+                    sent_urls.add(post_id)
                     save_json(HISTORY_FILE, {
                         "hashes": sorted(sent_hashes)[-2000:],
                         "urls": sorted(sent_urls)[-2000:],
@@ -439,7 +444,7 @@ def main() -> None:
                 elif status == "reject":
                     log_out(f"[REJECT] ویدیو رد شد: {detail}")
                     sent_hashes.add(vhash)
-                    sent_urls.add(sc)
+                    sent_urls.add(post_id)
                     save_json(HISTORY_FILE, {
                         "hashes": sorted(sent_hashes)[-2000:],
                         "urls": sorted(sent_urls)[-2000:],

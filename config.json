@@ -1,10 +1,16 @@
 {
-  "instagram_pages": [
-    "amir.ellery77"
+  "telegram_channels": [
+    "vaybabamumad",
+    "okhtapooous"
   ],
-  "fastdl_url": "https://fastdl.app/fa3eS/video",
   "max_videos_per_run": 3,
   "min_post_delay": 40,
   "max_post_delay": 75,
-  "fixed_caption": "@comedy\n\n#کمدی #خنده_دار #طنز #comedy #خنده"
+  "remove_terms": [
+    "@Okhtapooous",
+    "@vaybabamumad",
+    "t.me/okhtapooous",
+    "t.me/vaybabamumad"
+  ],
+  "hashtags": "#عروس #کمدی"
 }
