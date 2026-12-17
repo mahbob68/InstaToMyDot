@@ -1,3 +1,2 @@
-selenium>=4.20.0
+instaloader>=4.13
 requests>=2.31.0
-yt-dlp>=2024.10.0
