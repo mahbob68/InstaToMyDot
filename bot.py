@@ -71,12 +71,18 @@ def clean_channel_name(raw_name: str) -> str:
 
 def build_clean_caption(raw_text: str, remove_terms: list, hashtags: str) -> str:
     text = raw_text or ""
-    for term in remove_terms:
-        if term:
-            text = re.sub(re.escape(term), "", text, flags=re.IGNORECASE)
-    # حذف خطوط خالی اضافه و فاصله‌های پرت
-    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines()]
-    cleaned = "\n".join(ln for ln in lines if ln).strip()
+    out_lines = []
+    for ln in text.splitlines():
+        low = ln.lower()
+        # حذف کل خط اگر شامل آیدی کانال یا کلمه Join و 🆔 باشد
+        if any(t.lower() in low for t in remove_terms if t):
+            continue
+        if "join" in low and ("🆔" in ln or "➪" in ln or "@" in ln or "t.me" in low):
+            continue
+        ln = re.sub(r"[ \t]+", " ", ln).strip()
+        if ln:
+            out_lines.append(ln)
+    cleaned = "\n".join(out_lines).strip()
     hashtags = (hashtags or "").strip()
     if cleaned and hashtags:
         return f"{cleaned}\n\n{hashtags}"
@@ -348,7 +354,12 @@ def download_videos_from_telegram(channel: str, save_dir: Path, max_needed: int,
             continue
 
         text_el = msg.select_one("div.tgme_widget_message_text")
-        raw_caption = text_el.get_text("\n", strip=True) if text_el else ""
+        if text_el:
+            for br in text_el.find_all("br"):
+                br.replace_with("\n")
+            raw_caption = text_el.get_text("", strip=False)
+        else:
+            raw_caption = ""
 
         video_url = video_tag["src"].strip()
         safe_id = post_id.replace("/", "_")
