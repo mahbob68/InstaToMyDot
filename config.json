@@ -1,6 +1,5 @@
 {
   "telegram_channels": [
-    "vaybabamumad",
     "okhtapooous",
     "keereker",
     "oqolmoqol",
@@ -11,9 +10,7 @@
   "max_post_delay": 75,
   "remove_terms": [
     "@Okhtapooous",
-    "@vaybabamumad",
     "t.me/okhtapooous",
-    "t.me/vaybabamumad",
     "@keereker",
     "t.me/keereker",
     "@oqolmoqol",
