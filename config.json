@@ -2,7 +2,6 @@
   "telegram_channels": [
     "okhtapooous",
     "keereker",
-    "oqolmoqol",
     "AjibJaleb_tn"
   ],
   "max_videos_per_run": 10,
@@ -13,8 +12,6 @@
     "t.me/okhtapooous",
     "@keereker",
     "t.me/keereker",
-    "@oqolmoqol",
-    "t.me/oqolmoqol",
     "@AjibJaleb_tn",
     "t.me/AjibJaleb_tn"
   ],
