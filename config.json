@@ -1,7 +1,10 @@
 {
   "telegram_channels": [
     "vaybabamumad",
-    "okhtapooous"
+    "okhtapooous",
+    "keereker",
+    "oqolmoqol",
+    "AjibJaleb_tn"
   ],
   "max_videos_per_run": 3,
   "min_post_delay": 40,
@@ -10,7 +13,13 @@
     "@Okhtapooous",
     "@vaybabamumad",
     "t.me/okhtapooous",
-    "t.me/vaybabamumad"
+    "t.me/vaybabamumad",
+    "@keereker",
+    "t.me/keereker",
+    "@oqolmoqol",
+    "t.me/oqolmoqol",
+    "@AjibJaleb_tn",
+    "t.me/AjibJaleb_tn"
   ],
   "hashtags": "#عروس #کمدی"
 }
