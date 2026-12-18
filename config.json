@@ -1,16 +1,13 @@
 {
   "telegram_channels": [
-    "gizmiztel",
-    "Razcom"
+    "gizmiztel"
   ],
   "max_videos_per_run": 10,
   "min_post_delay": 40,
   "max_post_delay": 75,
   "remove_terms": [
     "@gizmiztel",
-    "t.me/gizmiztel",
-    "@Razcom",
-    "t.me/Razcom"
+    "t.me/gizmiztel"
   ],
   "hashtags": "#عروس #کمدی"
 }
