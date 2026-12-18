@@ -1,16 +1,13 @@
 {
   "telegram_channels": [
-    "keereker",
-    "AjibJaleb_tn"
+    "gizmiztel",
   ],
   "max_videos_per_run": 10,
   "min_post_delay": 40,
   "max_post_delay": 75,
   "remove_terms": [
-    "@keereker",
-    "t.me/keereker",
-    "@AjibJaleb_tn",
-    "t.me/AjibJaleb_tn"
+    "@gizmiztel",
+    "t.me/gizmiztel"
   ],
   "hashtags": "#عروس #کمدی"
 }
