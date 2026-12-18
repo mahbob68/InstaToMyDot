@@ -1,6 +1,5 @@
 {
   "telegram_channels": [
-    "okhtapooous",
     "keereker",
     "AjibJaleb_tn"
   ],
@@ -8,8 +7,6 @@
   "min_post_delay": 40,
   "max_post_delay": 75,
   "remove_terms": [
-    "@Okhtapooous",
-    "t.me/okhtapooous",
     "@keereker",
     "t.me/keereker",
     "@AjibJaleb_tn",
