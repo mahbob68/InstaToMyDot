@@ -1,6 +1,6 @@
 {
   "telegram_channels": [
-    "gizmiztel",
+    "gizmiztel"
   ],
   "max_videos_per_run": 10,
   "min_post_delay": 40,
