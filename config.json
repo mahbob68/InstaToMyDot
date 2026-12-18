@@ -5,7 +5,7 @@
     "oqolmoqol",
     "AjibJaleb_tn"
   ],
-  "max_videos_per_run": 3,
+  "max_videos_per_run": 10,
   "min_post_delay": 40,
   "max_post_delay": 75,
   "remove_terms": [
